@@ -1,0 +1,101 @@
+---
+- name: Ensure screenshot sync directories exist
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/{{ item }}"
+    state: directory
+  loop:
+    - bin
+    - .config/systemd/user
+    - "{{ steam_screenshots_export_dir }}"
+    - "{{ steam_screenshots_desktop_dir }}"
+
+- name: Ensure rclone configuration directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.config/rclone"
+    state: directory
+    mode: "{{ steam_screenshots_rclone_config_dir_mode }}"
+
+- name: Inspect existing rclone configuration
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.user_dir }}/.config/rclone/rclone.conf"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: steam_screenshots_rclone_config
+
+- name: Require existing rclone configuration or a private bootstrap source
+  ansible.builtin.assert:
+    that:
+      - >-
+        steam_screenshots_rclone_config.stat.isreg | default(false)
+        or (not steam_screenshots_rclone_config.stat.exists
+            and steam_screenshots_rclone_config_source | length > 0)
+    fail_msg: Supply a private rclone config seed for a new installation or restore the existing regular file.
+
+- name: Bootstrap rclone configuration from the private source
+  ansible.builtin.copy:
+    src: "{{ steam_screenshots_rclone_config_source }}"
+    dest: "{{ ansible_facts.user_dir }}/.config/rclone/rclone.conf"
+    force: false
+    mode: '0600'
+  no_log: true
+  diff: false
+  when: not steam_screenshots_rclone_config.stat.exists
+
+- name: Protect existing rclone configuration
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.config/rclone/rclone.conf"
+    state: file
+    mode: '0600'
+  when: steam_screenshots_rclone_config.stat.exists
+
+- name: Install rclone release binary
+  pegasd.steamos.release_binary:
+    url: "{{ steam_screenshots_rclone_release.url }}"
+    version: "{{ steam_screenshots_rclone_release.version }}"
+    member: "{{ steam_screenshots_rclone_release.member }}"
+    dest: "{{ ansible_facts.user_dir }}/bin/rclone"
+
+- name: Verify the configured rclone remote exists
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_facts.user_dir }}/bin/rclone"
+      - listremotes
+      - --config
+      - "{{ ansible_facts.user_dir }}/.config/rclone/rclone.conf"
+  changed_when: false
+  register: steam_screenshots_rclone_remotes
+  failed_when: >-
+    steam_screenshots_rclone_remotes.rc != 0
+    or (steam_screenshots_rclone_remote ~ ':') not in steam_screenshots_rclone_remotes.stdout_lines
+  when: not ansible_check_mode
+  no_log: true
+
+- name: Configure Steam screenshot export for the selected account
+  pegasd.steamos.steam_screenshot_settings:
+    path: >-
+      {{ ansible_facts.user_dir }}/.local/share/Steam/userdata/{{ steam_screenshots_account_id }}/config/localconfig.vdf
+    directory: "{{ ansible_facts.user_dir }}/{{ steam_screenshots_export_dir }}"
+
+- name: Install screenshot sync user units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ item }}"
+    mode: '0664'
+  loop:
+    - sync_screenshots.service
+    - sync_screenshots.path
+  notify: Restart screenshot watcher
+
+- name: Apply pending screenshot watcher changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start screenshot watcher
+  ansible.builtin.systemd_service:
+    name: sync_screenshots.path
+    scope: user
+    enabled: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+  when: not ansible_check_mode

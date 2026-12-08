@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+[Service]
+ExecStart=
+ExecStart=%h/bin/node_exporter --web.listen-address={{ node_exporter_web_listen_address }} --collector.drm

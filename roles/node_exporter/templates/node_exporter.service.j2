@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Prometheus Node Exporter
+
+[Service]
+Type=exec
+ExecStart=%h/bin/node_exporter --web.listen-address={{ node_exporter_web_listen_address }}
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

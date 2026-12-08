@@ -1,0 +1,9 @@
+---
+namespace: pegasd
+name: steamos
+version: 1.0.0
+readme: README.md
+authors: [pegasd]
+repository: https://github.com/pegasd/ansible-steamos
+license_file: LICENSE
+tags: [steamos, linux, gaming]

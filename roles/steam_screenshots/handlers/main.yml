@@ -1,0 +1,10 @@
+---
+- name: Restart screenshot watcher
+  ansible.builtin.systemd_service:
+    name: sync_screenshots.path
+    scope: user
+    daemon_reload: true
+    state: restarted
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+  when: not ansible_check_mode
