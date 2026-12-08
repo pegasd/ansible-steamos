@@ -1,0 +1,53 @@
+---
+# Preserve permissions on pre-existing user directories.
+- name: Ensure Node Exporter directories exist  # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ ansible_facts.user_dir }}/bin"
+    - "{{ ansible_facts.user_dir }}/.config/systemd/user"
+    - "{{ ansible_facts.user_dir }}/.config/systemd/user/node_exporter.service.d"
+
+- name: Install Node Exporter release binary
+  pegasd.steamos.release_binary:
+    url: "{{ node_exporter_release.url }}"
+    version: "{{ node_exporter_release.version }}"
+    member: "{{ node_exporter_release.member }}"
+    dest: "{{ ansible_facts.user_dir }}/bin/node_exporter"
+  notify: Restart Node Exporter
+
+- name: Install Node Exporter user unit
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/node_exporter.service"
+    mode: '0644'
+  notify: Restart Node Exporter
+
+- name: Configure Node Exporter DRM collector
+  ansible.builtin.template:
+    src: drm.conf.j2
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/node_exporter.service.d/drm.conf"
+    mode: '0644'
+  when: node_exporter_drm_enabled | bool
+  notify: Restart Node Exporter
+
+- name: Remove Node Exporter DRM override when disabled
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.config/systemd/user/node_exporter.service.d/drm.conf"
+    state: absent
+  when: not node_exporter_drm_enabled | bool
+  notify: Restart Node Exporter
+
+- name: Apply pending Node Exporter changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Node Exporter
+  ansible.builtin.systemd_service:
+    name: node_exporter.service
+    scope: user
+    enabled: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+  when: not ansible_check_mode

@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Sync Steam Screenshots
+
+[Path]
+PathModified=%h/{{ steam_screenshots_export_dir }}
+PathModified=%h/{{ steam_screenshots_desktop_dir }}
+Unit=sync_screenshots.service
+
+[Install]
+WantedBy=default.target

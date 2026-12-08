@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Sync Steam Screenshots
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/rclone copy %h/{{ steam_screenshots_export_dir }} {{ steam_screenshots_rclone_remote }}:{{ steam_screenshots_rclone_directory }}/%H_gamemode
+ExecStart=%h/bin/rclone copy %h/{{ steam_screenshots_desktop_dir }} {{ steam_screenshots_rclone_remote }}:{{ steam_screenshots_rclone_directory }}/%H_desktopmode

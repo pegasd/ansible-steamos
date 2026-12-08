@@ -1,0 +1,5 @@
+---
+steam_screenshots_export_dir: .screenshots
+steam_screenshots_desktop_dir: Pictures/Screenshots
+steam_screenshots_rclone_config_source: ''
+steam_screenshots_rclone_config_dir_mode: '0700'
