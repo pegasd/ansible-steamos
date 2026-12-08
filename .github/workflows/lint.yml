@@ -47,7 +47,7 @@ jobs:
       - run: j2lint . --ignore jinja-statements-indentation
 
   ansible-lint:
-    name: Ansible Lint and Collection Build
+    name: Ansible Lint
     runs-on: ubuntu-latest
     env:
       ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}
@@ -78,5 +78,4 @@ jobs:
               - pegasd.steamos.steam_screenshots
           PLAYBOOK
           ansible-playbook --syntax-check -i localhost, "$RUNNER_TEMP/collection-smoke.yml"
-      - run: ansible-galaxy collection build --output-path "$RUNNER_TEMP"
 ...
