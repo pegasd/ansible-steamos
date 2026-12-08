@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+env:
+  CHECKOUT_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  CHECKOUT_BRANCH: ${{ github.head_ref || github.ref_name }}
+  EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
@@ -17,15 +22,10 @@ jobs:
     name: YAML Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.head_ref && format('refs/heads/{0}', github.head_ref) || github.ref }}
-          persist-credentials: false
-      - name: Verify the checked-out commit
-        env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Check out the public repository
+        run: |
+          git clone --depth 1 --branch "$CHECKOUT_BRANCH" "$GITHUB_SERVER_URL/$CHECKOUT_REPOSITORY.git" .
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -36,15 +36,10 @@ jobs:
     name: Jinja2 Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.head_ref && format('refs/heads/{0}', github.head_ref) || github.ref }}
-          persist-credentials: false
-      - name: Verify the checked-out commit
-        env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Check out the public repository
+        run: |
+          git clone --depth 1 --branch "$CHECKOUT_BRANCH" "$GITHUB_SERVER_URL/$CHECKOUT_REPOSITORY.git" .
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -60,16 +55,13 @@ jobs:
       run:
         working-directory: ansible_collections/pegasd/steamos
     steps:
-      - uses: actions/checkout@v4
-        with:
-          path: ansible_collections/pegasd/steamos
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.head_ref && format('refs/heads/{0}', github.head_ref) || github.ref }}
-          persist-credentials: false
-      - name: Verify the checked-out commit
-        env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Check out the collection in its namespace
+        working-directory: .
+        run: |
+          collection=ansible_collections/pegasd/steamos
+          mkdir -p "$(dirname "$collection")"
+          git clone --depth 1 --branch "$CHECKOUT_BRANCH" "$GITHUB_SERVER_URL/$CHECKOUT_REPOSITORY.git" "$collection"
+          test "$(git -C "$collection" rev-parse HEAD)" = "$EXPECTED_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
