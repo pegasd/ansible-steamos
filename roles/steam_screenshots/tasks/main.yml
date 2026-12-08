@@ -1,5 +1,6 @@
 ---
-- name: Ensure screenshot sync directories exist
+# Preserve permissions on pre-existing user directories.
+- name: Ensure screenshot sync directories exist  # noqa: risky-file-permissions
   ansible.builtin.file:
     path: "{{ ansible_facts.user_dir }}/{{ item }}"
     state: directory

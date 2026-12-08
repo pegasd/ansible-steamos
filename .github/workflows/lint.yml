@@ -1,0 +1,67 @@
+---
+name: CI
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  yamllint:
+    name: YAML Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install yamllint
+      - run: yamllint .
+
+  j2lint:
+    name: Jinja2 Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install j2lint
+      - run: j2lint . --ignore jinja-statements-indentation
+
+  ansible-lint:
+    name: Ansible Lint and Collection Build
+    runs-on: ubuntu-latest
+    env:
+      ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}
+    defaults:
+      run:
+        working-directory: ansible_collections/pegasd/steamos
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ansible_collections/pegasd/steamos
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install ansible ansible-lint
+      - run: ansible-lint
+      - name: Check both roles from a consuming playbook
+        run: |
+          cat > "$RUNNER_TEMP/collection-smoke.yml" <<'PLAYBOOK'
+          ---
+          - name: Load the SteamOS roles
+            hosts: localhost
+            roles:
+              - pegasd.steamos.node_exporter
+              - pegasd.steamos.steam_screenshots
+          PLAYBOOK
+          ansible-playbook --syntax-check -i localhost, "$RUNNER_TEMP/collection-smoke.yml"
+      - run: ansible-galaxy collection build --output-path "$RUNNER_TEMP"
+...

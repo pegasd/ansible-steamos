@@ -1,5 +1,6 @@
 ---
-- name: Ensure Node Exporter directories exist
+# Preserve permissions on pre-existing user directories.
+- name: Ensure Node Exporter directories exist  # noqa: risky-file-permissions
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
