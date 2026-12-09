@@ -67,7 +67,7 @@ jobs:
           python-version: '3.13'
       - run: pip install ansible ansible-lint
       - run: ansible-lint
-      - name: Check both roles from a consuming playbook
+      - name: Check all roles from a consuming playbook
         run: |
           cat > "$RUNNER_TEMP/collection-smoke.yml" <<'PLAYBOOK'
           ---
@@ -76,6 +76,9 @@ jobs:
             roles:
               - pegasd.steamos.node_exporter
               - pegasd.steamos.steam_screenshots
+              - pegasd.steamos.jonsbo_th
+              - pegasd.steamos.openrgb
+              - pegasd.steamos.decky
           PLAYBOOK
           ansible-playbook --syntax-check -i localhost, "$RUNNER_TEMP/collection-smoke.yml"
 ...

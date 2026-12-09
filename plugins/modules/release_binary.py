@@ -1,5 +1,60 @@
 #!/usr/bin/python
 
+DOCUMENTATION = r"""
+---
+module: release_binary
+short_description: Install an executable from a release archive
+version_added: "1.0.0"
+description:
+  - Downloads a ZIP or tar archive on the managed host, extracts the requested executable, and installs it at O(dest).
+  - Skips the download when the existing executable reports the requested version and adjusts its mode if needed.
+  - Reads the first line of standard output or standard error from C(--version). An optional C(v) prefix is accepted.
+options:
+  url:
+    description: URL of the release archive.
+    type: str
+    required: true
+  version:
+    description: Expected version of the installed executable, without a leading C(v).
+    type: str
+    required: true
+  member:
+    description: Exact path of the executable inside the archive.
+    type: str
+    required: true
+  dest:
+    description: Destination path on the managed host. Its parent directory must exist.
+    type: path
+    required: true
+  mode:
+    description: Octal file mode for the executable. Quote it in YAML.
+    type: str
+    default: "0755"
+attributes:
+  check_mode:
+    support: full
+    description: Checks the installed version and permissions without downloading the archive or writing the executable.
+  diff_mode:
+    support: none
+notes:
+  - Use a trusted release URL. The module does not verify archive or binary checksums.
+author:
+  - pegasd (@pegasd)
+"""
+
+EXAMPLES = r"""
+- name: Install Node Exporter for Linux amd64
+  pegasd.steamos.release_binary:
+    url: https://github.com/prometheus/node_exporter/releases/download/v1.13.1/node_exporter-1.13.1.linux-amd64.tar.gz
+    version: '1.13.1'
+    member: node_exporter-1.13.1.linux-amd64/node_exporter
+    dest: "{{ ansible_facts.user_dir }}/bin/node_exporter"
+    mode: '0755'
+"""
+
+RETURN = r"""
+"""
+
 import os
 import re
 import shutil

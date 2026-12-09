@@ -1,5 +1,46 @@
 #!/usr/bin/python
 
+DOCUMENTATION = r"""
+---
+module: steam_screenshot_settings
+short_description: Configure Steam's uncompressed screenshot export
+version_added: "1.0.0"
+description:
+  - Enables uncompressed screenshot exports and sets their destination in an existing Steam account VDF file.
+  - Updates the two screenshot keys in the C(UserLocalConfigStore/System) section and preserves unrelated settings.
+  - Refuses to write changes while Steam is running as the same user.
+options:
+  path:
+    description: Path to the existing C(localconfig.vdf) for the Steam account on the managed host.
+    type: path
+    required: true
+  directory:
+    description: Destination directory to record in Steam. Create it separately if needed.
+    type: path
+    required: true
+attributes:
+  check_mode:
+    support: full
+    description: Reports whether the settings would change without writing the VDF file.
+  diff_mode:
+    support: none
+notes:
+  - Run as the Steam account's desktop user on Linux. The module uses C(/proc) to check whether Steam is running.
+  - The VDF file must already contain a C(UserLocalConfigStore/System) section.
+author:
+  - pegasd (@pegasd)
+"""
+
+EXAMPLES = r"""
+- name: Enable uncompressed screenshots for a Steam account
+  pegasd.steamos.steam_screenshot_settings:
+    path: "{{ ansible_facts.user_dir }}/.local/share/Steam/userdata/{{ steam_account_id }}/config/localconfig.vdf"
+    directory: "{{ ansible_facts.user_dir }}/.screenshots"
+"""
+
+RETURN = r"""
+"""
+
 import os
 import re
 import tempfile
