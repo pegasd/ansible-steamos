@@ -1,0 +1,6 @@
+---
+jonsbo_th_vendor_id: '5131'
+jonsbo_th_product_id: '2007'
+jonsbo_th_hwmon_name: k10temp
+jonsbo_th_temperature_label: Tctl
+jonsbo_th_interval: 0.5

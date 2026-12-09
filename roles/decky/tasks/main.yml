@@ -1,0 +1,147 @@
+---
+# Preserve permissions on pre-existing Decky directories.
+- name: Ensure Decky user data directories exist  # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ decky_root }}/{{ item }}"
+    state: directory
+  loop:
+    - .
+    - settings
+    - themes
+
+- name: Ensure Decky plugin directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ decky_root }}/plugins"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The existing Steam installation controls its permissions.
+- name: Ensure native Steam directory exists  # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.local/share/Steam"
+    state: directory
+
+- name: Enable the Steam CEF debugging interface for Decky
+  ansible.builtin.copy:
+    content: ''
+    dest: "{{ ansible_facts.user_dir }}/.local/share/Steam/.cef-enable-remote-debugging"
+    force: false
+    mode: '0644'
+
+- name: Seed Decky loader settings
+  ansible.builtin.copy:
+    content: "{{ decky_loader_settings | to_nice_json }}\n"
+    dest: "{{ decky_root }}/settings/loader.json"
+    force: false
+    mode: '0644'
+  notify: Restart Decky Loader
+
+- name: Install selected Decky plugins
+  become: true
+  ansible.builtin.copy:
+    src: "{{ decky_assets_source }}/plugins/{{ item }}/"
+    dest: "{{ decky_root }}/plugins/{{ item }}/"
+    owner: root
+    group: root
+    mode: preserve
+    directory_mode: '0755'
+  loop: "{{ decky_plugins }}"
+  notify: Restart Decky Loader
+
+- name: Install selected CSS Loader themes and presets
+  ansible.builtin.copy:
+    src: "{{ decky_assets_source }}/themes/{{ item }}/"
+    dest: "{{ decky_root }}/themes/{{ item }}/"
+    mode: preserve
+    directory_mode: '0755'
+  loop: "{{ decky_themes }}"
+  notify: Restart Decky Loader
+
+- name: Ensure directories for selected Decky settings exist
+  ansible.builtin.file:
+    path: "{{ decky_root }}/settings/{{ item.destination | dirname }}"
+    state: directory
+    mode: '0755'
+  loop: "{{ decky_settings }}"
+  loop_control:
+    label: "{{ item.destination }}"
+
+- name: Install selected Decky settings
+  ansible.builtin.copy:
+    src: "{{ decky_assets_source }}/settings/{{ item.destination }}"
+    dest: "{{ decky_root }}/settings/{{ item.destination }}"
+    force: "{{ item.force | default(true) }}"
+    mode: '0644'
+  loop: "{{ decky_settings }}"
+  loop_control:
+    label: "{{ item.destination }}"
+  diff: false
+  notify: Restart Decky Loader
+
+- name: Ensure the root-owned Decky loader directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ decky_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Inspect the managed Decky loader release
+  become: true
+  ansible.builtin.stat:
+    path: "{{ decky_install_dir }}/.loader.version"
+  register: decky_marker
+
+- name: Read the managed Decky loader version
+  ansible.builtin.slurp:
+    src: "{{ decky_install_dir }}/.loader.version"
+  register: decky_previous_version
+  when: decky_marker.stat.exists
+
+- name: Download the selected Decky loader release
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ decky_release_url }}"
+    dest: "{{ decky_install_dir }}/PluginLoader"
+    force: "{{ (decky_previous_version.content | default('') | b64decode | trim) != decky_version }}"
+    owner: root
+    group: root
+    mode: '0755'
+  when: not ansible_check_mode
+  notify: Restart Decky Loader
+
+- name: Record Decky loader version
+  become: true
+  ansible.builtin.copy:
+    content: "{{ decky_version }}"
+    dest: "{{ decky_install_dir }}/.loader.version"
+    owner: root
+    group: root
+    mode: '0644'
+  when: not ansible_check_mode or decky_marker.stat.exists
+  notify: Restart Decky Loader
+
+- name: Install Decky loader system unit
+  become: true
+  ansible.builtin.template:
+    src: plugin_loader.service.j2
+    dest: /etc/systemd/system/plugin_loader.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Decky Loader
+
+- name: Apply pending Decky loader changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Decky loader
+  become: true
+  ansible.builtin.systemd_service:
+    name: plugin_loader.service
+    enabled: true
+    state: started
+  when: not ansible_check_mode

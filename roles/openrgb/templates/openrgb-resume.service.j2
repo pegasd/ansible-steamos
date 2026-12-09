@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Restore OpenRGB lighting after resume
+DefaultDependencies=no
+StopWhenUnneeded=yes
+Before=sleep.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStop=/bin/sleep {{ openrgb_resume_delay }}
+ExecStop=/usr/bin/su - {{ ansible_facts.user_id | quote }} -c '{{ ansible_facts.user_dir | quote }}/bin/set-openrgb'
+
+[Install]
+WantedBy=sleep.target

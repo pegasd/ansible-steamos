@@ -1,0 +1,36 @@
+---
+# Preserve permissions on pre-existing user directories.
+- name: Ensure Jonsbo display directories exist  # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/{{ item }}"
+    state: directory
+  loop:
+    - bin
+    - .config/systemd/user
+
+- name: Install Jonsbo display script
+  ansible.builtin.template:
+    src: jonsbo-th.j2
+    dest: "{{ ansible_facts.user_dir }}/bin/jonsbo-th"
+    mode: '0775'
+  notify: Restart Jonsbo display
+
+- name: Install Jonsbo display user unit
+  ansible.builtin.template:
+    src: jonsbo-th.service.j2
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/jonsbo-th.service"
+    mode: '0664'
+  notify: Restart Jonsbo display
+
+- name: Apply pending Jonsbo display changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Jonsbo display
+  ansible.builtin.systemd_service:
+    name: jonsbo-th.service
+    scope: user
+    enabled: true
+    state: started
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+  when: not ansible_check_mode
