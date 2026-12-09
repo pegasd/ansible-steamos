@@ -1,0 +1,14 @@
+#!/bin/sh
+# {{ ansible_managed }}
+
+COLOR={{ openrgb_color | quote }}
+
+{% for device in openrgb_devices %}
+{{ ansible_facts.user_dir | quote }}/bin/OpenRGB.AppImage \
+    --device {{ device | quote }} \
+    --mode static \
+    --color "$COLOR"
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}

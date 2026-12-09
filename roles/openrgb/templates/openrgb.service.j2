@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Set OpenRGB lighting
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/set-openrgb
+
+[Install]
+WantedBy=default.target

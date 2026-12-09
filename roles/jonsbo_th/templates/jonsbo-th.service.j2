@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Jonsbo TH-240 display
+After=graphical-session.target
+Wants=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/bin/jonsbo-th
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

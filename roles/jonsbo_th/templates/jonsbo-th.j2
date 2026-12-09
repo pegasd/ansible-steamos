@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+# {{ ansible_managed }}
+
+import glob
+import os
+import re
+import sys
+import time
+
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+VID = {{ jonsbo_th_vendor_id | to_json }}
+PID = {{ jonsbo_th_product_id | to_json }}
+
+HWMON_NAME = {{ jonsbo_th_hwmon_name | to_json }}
+TEMPERATURE_LABEL = {{ jonsbo_th_temperature_label | to_json }}
+
+UPDATE_INTERVAL = {{ jonsbo_th_interval | float }}
+
+REPORT_SIZE = 64
+REPORT_ID = 0x01
+COMMAND = 0x02
+
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+
+def log(message):
+    print(f"[jonsbo-th] {message}", file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------------------
+# Find CPU temperature
+# ---------------------------------------------------------------------------
+
+def find_temperature_sensor():
+    """
+    Find the k10temp hwmon device and the temperature input corresponding
+    to the Tctl sensor.
+    """
+
+    for hwmon in glob.glob("/sys/class/hwmon/hwmon*"):
+
+        try:
+            with open(os.path.join(hwmon, "name")) as f:
+                name = f.read().strip()
+        except OSError:
+            continue
+
+        if name != HWMON_NAME:
+            continue
+
+        for label_path in glob.glob(
+            os.path.join(hwmon, "temp*_label")
+        ):
+            try:
+                with open(label_path) as f:
+                    label = f.read().strip()
+            except OSError:
+                continue
+
+            if label != TEMPERATURE_LABEL:
+                continue
+
+            # temp1_label -> temp1_input
+            sensor = label_path.replace("_label", "_input")
+
+            if os.access(sensor, os.R_OK):
+                return sensor
+
+    return None
+
+
+def read_temperature(path):
+    """Return temperature in degrees Celsius."""
+
+    try:
+        with open(path) as f:
+            millidegrees = int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+    # Jonsbo display only supports two digits.
+    return max(0, min(99, millidegrees // 1000))
+
+
+# ---------------------------------------------------------------------------
+# Find Jonsbo HID device
+# ---------------------------------------------------------------------------
+
+def find_hidraw():
+    """
+    Find the Jonsbo HID device by VID/PID.
+
+    We intentionally don't rely on /dev/hidrawN numbering.
+    """
+
+    expected = f"0003:0000{VID}:0000{PID}".lower()
+
+    for hid in glob.glob("/sys/class/hidraw/hidraw*"):
+
+        uevent = os.path.join(hid, "device", "uevent")
+
+        try:
+            with open(uevent) as f:
+                contents = f.read()
+        except OSError:
+            continue
+
+        match = re.search(
+            r"^HID_ID=(.+)$",
+            contents,
+            re.MULTILINE,
+        )
+
+        if not match:
+            continue
+
+        if match.group(1).strip().lower() == expected:
+            return "/dev/" + os.path.basename(hid)
+
+    return None
+
+
+# ---------------------------------------------------------------------------
+# HID report
+# ---------------------------------------------------------------------------
+
+def make_report(temperature):
+    """
+    Build the 64-byte Jonsbo HID report.
+
+    This mirrors the upstream Rust implementation:
+
+        report[0] = 0x01
+        report[1] = 0x02
+        report[3] = temperature
+    """
+
+    temperature = max(0, min(99, temperature))
+
+    report = bytearray(REPORT_SIZE)
+
+    report[0] = REPORT_ID
+    report[1] = COMMAND
+    report[3] = temperature
+
+    return report
+
+
+# ---------------------------------------------------------------------------
+# Main loop
+# ---------------------------------------------------------------------------
+
+def main():
+
+    log("Starting")
+
+    temperature_path = None
+    hid_path = None
+    hid_fd = None
+
+    while True:
+
+        # ---------------------------------------------------------------
+        # Find CPU temperature
+        # ---------------------------------------------------------------
+
+        if temperature_path is None:
+
+            temperature_path = find_temperature_sensor()
+
+            if temperature_path:
+                log(f"Temperature sensor: {temperature_path}")
+            else:
+                log(f"Could not find {HWMON_NAME}/{TEMPERATURE_LABEL}")
+                time.sleep(2)
+                continue
+
+        # ---------------------------------------------------------------
+        # Find Jonsbo display
+        # ---------------------------------------------------------------
+
+        if hid_fd is None:
+
+            if hid_path is None:
+                hid_path = find_hidraw()
+
+            if hid_path is None:
+                log(f"Could not find Jonsbo HID {VID}:{PID}")
+                time.sleep(2)
+                continue
+
+            try:
+                hid_fd = os.open(hid_path, os.O_WRONLY)
+                log(f"Jonsbo display: {hid_path}")
+
+            except OSError as e:
+                log(f"Could not open {hid_path}: {e}")
+                hid_path = None
+                time.sleep(2)
+                continue
+
+        # ---------------------------------------------------------------
+        # Read CPU temperature
+        # ---------------------------------------------------------------
+
+        temperature = read_temperature(temperature_path)
+
+        if temperature is None:
+            log("Temperature sensor disappeared")
+            temperature_path = None
+            continue
+
+        # ---------------------------------------------------------------
+        # Update display
+        # ---------------------------------------------------------------
+
+        try:
+            report = make_report(temperature)
+
+            written = os.write(hid_fd, report)
+
+            if written != REPORT_SIZE:
+                raise OSError(
+                    f"short HID write: {written}/{REPORT_SIZE}"
+                )
+
+        except OSError as e:
+
+            log(f"HID device disappeared: {e}")
+
+            try:
+                os.close(hid_fd)
+            except OSError:
+                pass
+
+            hid_fd = None
+            hid_path = None
+
+            time.sleep(1)
+            continue
+
+        time.sleep(UPDATE_INTERVAL)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        log("Stopped")

@@ -1,0 +1,58 @@
+---
+# Preserve permissions on pre-existing user directories.
+- name: Ensure OpenRGB directories exist  # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/{{ item }}"
+    state: directory
+  loop:
+    - bin
+    - .config/systemd/user
+
+- name: Install the selected OpenRGB AppImage
+  ansible.builtin.copy:
+    src: "{{ openrgb_appimage_source }}"
+    dest: "{{ ansible_facts.user_dir }}/bin/OpenRGB.AppImage"
+    mode: '0744'
+  notify: Apply OpenRGB lighting
+
+- name: Install OpenRGB lighting script
+  ansible.builtin.template:
+    src: set-openrgb.j2
+    dest: "{{ ansible_facts.user_dir }}/bin/set-openrgb"
+    mode: '0775'
+  notify: Apply OpenRGB lighting
+
+- name: Install OpenRGB user unit
+  ansible.builtin.template:
+    src: openrgb.service.j2
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/openrgb.service"
+    mode: '0664'
+  notify: Apply OpenRGB lighting
+
+- name: Install OpenRGB resume unit
+  become: true
+  ansible.builtin.template:
+    src: openrgb-resume.service.j2
+    dest: /etc/systemd/system/openrgb-resume.service
+    owner: root
+    group: root
+    mode: '0644'
+  register: openrgb_resume_unit
+
+- name: Enable OpenRGB on login
+  ansible.builtin.systemd_service:
+    name: openrgb.service
+    scope: user
+    enabled: true
+    daemon_reload: true
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+  when: not ansible_check_mode
+
+- name: Enable OpenRGB after resume
+  become: true
+  ansible.builtin.systemd_service:
+    name: openrgb-resume.service
+    enabled: true
+    daemon_reload: "{{ openrgb_resume_unit.changed }}"
+  when: not ansible_check_mode

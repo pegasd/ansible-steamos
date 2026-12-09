@@ -1,0 +1,8 @@
+---
+- name: Restart Decky Loader
+  become: true
+  ansible.builtin.systemd_service:
+    name: plugin_loader.service
+    daemon_reload: true
+    state: restarted
+  when: not ansible_check_mode
