@@ -79,6 +79,7 @@ jobs:
               - pegasd.steamos.jonsbo_th
               - pegasd.steamos.openrgb
               - pegasd.steamos.decky
+              - pegasd.steamos.rex
           PLAYBOOK
           ansible-playbook --syntax-check -i localhost, "$RUNNER_TEMP/collection-smoke.yml"
 ...
