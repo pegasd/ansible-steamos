@@ -7,6 +7,8 @@ versions, paths, and secrets in the consuming playbook.
 
 ## Roles
 
+- [rex](roles/rex/README.md) installs a socket-activated personal Rex server.
+
 - [node_exporter](roles/node_exporter/README.md) installs a Prometheus exporter with optional DRM metrics.
 - [steam_screenshots](roles/steam_screenshots/README.md) configures Steam screenshot exports and syncs them with rclone.
 - [jonsbo_th](roles/jonsbo_th/README.md) drives a Jonsbo TH temperature display.
