@@ -9,7 +9,7 @@ StateDirectory=open-webui
 Environment=DATA_DIR=%S/open-webui
 Environment=OLLAMA_BASE_URL=http://127.0.0.1:11434
 Environment=ENABLE_OPENAI_API=false
-ExecStart="%h/.local/opt/uv/{{ local_llm_uv_version }}/uv" tool run --python 3.12 "open-webui@{{ local_llm_webui_version }}" serve --host 127.0.0.1 --port 8080
+ExecStart="%h/.local/opt/uv/{{ local_llm_uv_version }}/uv" tool run --python 3.12 "open-webui@{{ local_llm_webui_version }}" serve --host 127.0.0.1 --port {{ local_llm_dashboard_port }}
 Restart=on-failure
 RestartSec=10
 

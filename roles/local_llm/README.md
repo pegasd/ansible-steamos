@@ -19,11 +19,12 @@ user manager and can run before login if lingering is already enabled.
 | `local_llm_context_length` | `32768` | Default token context |
 | `local_llm_vulkan` | `true` | Enable the Vulkan backend |
 | `local_llm_dashboard_enabled` | `false` | Enable Open WebUI |
+| `local_llm_dashboard_port` | `8080` | Open WebUI loopback port |
 | `local_llm_uv_version` | Required for dashboard | uv release version |
 | `local_llm_uv_checksum` | Required for dashboard | Published uv archive digest with algorithm prefix |
 | `local_llm_webui_version` | Required for dashboard | Open WebUI package version |
 
-Both services bind to loopback. Forward ports 11434 and 8080 over SSH for
+Both services bind to loopback. Forward port 11434 and the configured dashboard port over SSH for
 remote access. Open WebUI prompts for its initial administrator account.
 It installs Python and its package dependencies through uv on first start
 and stores application state under the user's systemd state directory.

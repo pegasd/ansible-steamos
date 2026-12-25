@@ -3,4 +3,5 @@ local_llm_context_length: 32768
 local_llm_vulkan: true
 local_llm_models: []
 local_llm_dashboard_enabled: false
+local_llm_dashboard_port: 8080
 ...
