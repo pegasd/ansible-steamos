@@ -1,0 +1,89 @@
+---
+- name: Install the Ollama release
+  ansible.builtin.include_tasks: archive.yml
+  vars:
+    local_llm_archive:
+      path: "{{ ansible_facts.user_dir }}/.local/opt/ollama/{{ local_llm_ollama_version }}"
+      url: "https://github.com/ollama/ollama/releases/download/v{{ local_llm_ollama_version }}/ollama-linux-amd64.tar.zst"
+      checksum: "{{ local_llm_ollama_checksum }}"
+      strip: 0
+
+- name: Install uv for the dashboard
+  ansible.builtin.include_tasks: archive.yml
+  vars:
+    local_llm_archive:
+      path: "{{ ansible_facts.user_dir }}/.local/opt/uv/{{ local_llm_uv_version }}"
+      url: "https://github.com/astral-sh/uv/releases/download/{{ local_llm_uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz"
+      checksum: "{{ local_llm_uv_checksum }}"
+      strip: 1
+  when: local_llm_dashboard_enabled
+
+- name: Ensure the systemd user unit directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.config/systemd/user"
+    state: directory
+    mode: '0755'
+
+- name: Install the Ollama user unit
+  ansible.builtin.template:
+    src: ollama.service.j2
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/ollama.service"
+    mode: '0644'
+  notify: Restart Ollama
+
+- name: Install the dashboard user unit
+  ansible.builtin.template:
+    src: open-webui.service.j2
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/open-webui.service"
+    mode: '0644'
+  notify: Restart Open WebUI
+  when: local_llm_dashboard_enabled
+
+- name: Check whether the dashboard unit exists
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.user_dir }}/.config/systemd/user/open-webui.service"
+  register: local_llm_dashboard_unit
+
+- name: Apply the user services
+  when: not ansible_check_mode
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+  block:
+    - name: Enable and start Ollama
+      ansible.builtin.systemd_service:
+        name: ollama.service
+        scope: user
+        daemon_reload: true
+        enabled: true
+        state: started
+
+    - name: Apply updated unit definitions
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable or disable the dashboard
+      ansible.builtin.systemd_service:
+        name: open-webui.service
+        scope: user
+        enabled: "{{ local_llm_dashboard_enabled }}"
+        state: "{{ 'started' if local_llm_dashboard_enabled else 'stopped' }}"
+      when: local_llm_dashboard_unit.stat.exists
+
+    - name: Read Ollama's installed model catalog
+      ansible.builtin.uri:
+        url: http://127.0.0.1:11434/api/tags
+        status_code: 200
+      register: local_llm_catalog
+      until: local_llm_catalog.status == 200
+      retries: 15
+      delay: 2
+
+    - name: Pull requested models missing from the catalog
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_facts.user_dir }}/.local/opt/ollama/{{ local_llm_ollama_version }}/bin/ollama"
+          - pull
+          - "{{ item }}"
+      loop: "{{ local_llm_models }}"
+      when: item not in (local_llm_catalog.json.models | map(attribute='name'))
+      changed_when: true
+...

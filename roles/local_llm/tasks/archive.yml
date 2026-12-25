@@ -1,0 +1,54 @@
+---
+- name: Inspect the installed release marker
+  ansible.builtin.stat:
+    path: "{{ local_llm_archive.path }}/.installed"
+  register: local_llm_archive_marker
+
+- name: Install an upstream release into a versioned directory
+  when:
+    - not local_llm_archive_marker.stat.exists
+    - not ansible_check_mode
+  block:
+    - name: Create the release directory
+      ansible.builtin.file:
+        path: "{{ local_llm_archive.path }}"
+        state: directory
+        mode: '0755'
+
+    - name: Create a temporary download directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: local-llm-
+      register: local_llm_download
+
+    - name: Download the release archive
+      ansible.builtin.get_url:
+        url: "{{ local_llm_archive.url }}"
+        dest: "{{ local_llm_download.path }}/release.tar"
+        checksum: "{{ local_llm_archive.checksum }}"
+        mode: '0600'
+
+    - name: Extract the release archive
+      ansible.builtin.command:
+        argv:
+          - tar
+          - --extract
+          - --file
+          - "{{ local_llm_download.path }}/release.tar"
+          - --directory
+          - "{{ local_llm_archive.path }}"
+          - "--strip-components={{ local_llm_archive.strip }}"
+        creates: "{{ local_llm_archive.path }}/.installed"
+
+    - name: Mark release extraction complete
+      ansible.builtin.copy:
+        content: ''
+        dest: "{{ local_llm_archive.path }}/.installed"
+        mode: '0644'
+  always:
+    - name: Remove the temporary release download
+      ansible.builtin.file:
+        path: "{{ local_llm_download.path }}"
+        state: absent
+      when: local_llm_download.path is defined
+...

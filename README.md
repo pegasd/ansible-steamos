@@ -8,6 +8,7 @@ versions, paths, and secrets in the consuming playbook.
 ## Roles
 
 - [rex](roles/rex/README.md) installs a socket-activated personal Rex server.
+- [local_llm](roles/local_llm/README.md) runs Ollama and optional Open WebUI as user services.
 
 - [node_exporter](roles/node_exporter/README.md) installs a Prometheus exporter with optional DRM metrics.
 - [steam_screenshots](roles/steam_screenshots/README.md) configures Steam screenshot exports and syncs them with rclone.
