@@ -80,6 +80,7 @@ jobs:
               - pegasd.steamos.openrgb
               - pegasd.steamos.decky
               - pegasd.steamos.rex
+              - pegasd.steamos.local_llm
           PLAYBOOK
           ansible-playbook --syntax-check -i localhost, "$RUNNER_TEMP/collection-smoke.yml"
 ...

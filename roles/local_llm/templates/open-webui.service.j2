@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Open WebUI for Ollama
+Wants=ollama.service
+After=ollama.service
+
+[Service]
+StateDirectory=open-webui
+Environment=DATA_DIR=%S/open-webui
+Environment=OLLAMA_BASE_URL=http://127.0.0.1:11434
+Environment=ENABLE_OPENAI_API=false
+ExecStart="%h/.local/opt/uv/{{ local_llm_uv_version }}/uv" tool run --python 3.12 "open-webui@{{ local_llm_webui_version }}" serve --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
