@@ -1,0 +1,103 @@
+---
+- name: Stage a CSS Loader preset on the controller
+  vars:
+    decky_preset: "{{ decky_theme_preset | combine({'dependencies': decky_theme_options}, recursive=true) }}"
+    decky_components: "{{ decky_preset.dependencies }}"
+    decky_source: "{{ decky_assets_source }}/themes"
+    decky_names: "{{ [decky_preset.name] + (decky_components | list) }}"
+  block:
+    - name: Validate preset paths before changing any themes
+      ansible.builtin.assert:
+        that:
+          - decky_preset.name is match('^.+[.]profile$')
+          - decky_components | length > 0
+          - (decky_names + decky_absent_themes) | reject('match', '^[^./-][^/]*$') | list | length == 0
+          - decky_absent_themes | intersect(decky_names + decky_themes) | length == 0
+          - decky_theme_files | select('search', '^/|(^|/)[.][.](/|$)') | list | length == 0
+        quiet: true
+
+    - name: Prepare a private copy without modifying source assets
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      block:
+        - name: Create temporary preset directory
+          ansible.builtin.tempfile:
+            state: directory
+          changed_when: false
+          register: decky_stage
+
+        - name: Copy only the selected preset and component directories
+          ansible.builtin.command:
+            argv: "{{ ['cp', '-R'] + decky_names + [decky_stage.path] }}"
+          changed_when: false
+          args:
+            chdir: "{{ decky_source }}"
+
+        - name: Render preset with merged options
+          changed_when: false
+          ansible.builtin.copy:
+            content: "{{ decky_preset | to_json }}"
+            dest: "{{ decky_stage.path }}/{{ decky_preset.name }}/theme.json"
+            mode: '0644'
+
+        - name: Enable the staged preset
+          ansible.builtin.copy:
+            content: '{"active": true}'
+            dest: "{{ decky_stage.path }}/{{ decky_preset.name }}/config_USER.json"
+            mode: '0644'
+          changed_when: false
+
+        - name: Keep active options consistent with the preset
+          ansible.builtin.copy:
+            content: "{{ decky_config | to_json }}"
+            dest: "{{ decky_stage.path }}/{{ item.key }}/config_USER.json"
+            mode: '0644'
+          vars:
+            decky_config: "{{ {'active': true} | combine(item.value) }}"
+            decky_config_file: "{{ decky_source }}/{{ item.key }}/config_USER.json"
+          when: (lookup('ansible.builtin.file', decky_config_file, errors='ignore') | default('{}', true) | from_json) != decky_config
+          changed_when: false
+          loop: "{{ decky_components | dict2items }}"
+          loop_control:
+            label: "{{ item.key }}"
+
+        - name: Apply custom theme file contents
+          ansible.builtin.copy:
+            content: "{{ item.value }}"
+            dest: "{{ decky_stage.path }}/{{ item.key }}"
+            mode: '0644'
+          changed_when: false
+          loop: "{{ decky_theme_files | dict2items }}"
+          loop_control:
+            label: "{{ item.key }}"
+
+    - name: Install staged themes without touching runtime data
+      ansible.posix.synchronize:
+        src: "{{ decky_stage.path }}/"
+        dest: "{{ decky_root }}/themes/"
+        checksum: true
+        times: false
+        owner: false
+        group: false
+        perms: false
+        verify_host: true
+        use_ssh_args: true
+      notify: Restart Decky Loader
+
+    - name: Remove explicitly retired themes
+      ansible.builtin.file:
+        path: "{{ decky_root }}/themes/{{ item }}"
+        state: absent
+      loop: "{{ decky_absent_themes }}"
+      notify: Restart Decky Loader
+  always:
+    - name: Remove temporary preset directory
+      ansible.builtin.file:
+        path: "{{ decky_stage.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      changed_when: false
+      when: decky_stage.path is defined

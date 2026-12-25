@@ -1,0 +1,16 @@
+[Unit]
+Description=SteamDeck Plugin Loader
+After=network.target
+[Service]
+Type=simple
+User=root
+Restart=always
+KillMode=process
+TimeoutStopSec=15
+ExecStart={{ decky_install_dir }}/PluginLoader
+WorkingDirectory={{ decky_install_dir }}
+Environment=UNPRIVILEGED_PATH={{ decky_root }}
+Environment=PRIVILEGED_PATH={{ decky_root }}
+Environment=LOG_LEVEL=INFO
+[Install]
+WantedBy=multi-user.target
