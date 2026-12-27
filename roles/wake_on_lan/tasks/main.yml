@@ -1,0 +1,82 @@
+---
+- name: Validate the Ethernet interface name
+  ansible.builtin.assert:
+    that:
+      - wake_on_lan_interface is defined
+      - wake_on_lan_interface is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,14}$')
+
+- name: Identify the active Ethernet profile
+  ansible.builtin.command:
+    argv: [ nmcli, -g, GENERAL.CON-UUID, device, show, "{{ wake_on_lan_interface }}" ]
+  register: wake_on_lan_profile
+  check_mode: false
+  changed_when: false
+  failed_when: wake_on_lan_profile.rc != 0 or wake_on_lan_profile.stdout in ['', '--']
+
+- name: Read the saved magic packet setting
+  ansible.builtin.command:
+    argv:
+      - nmcli
+      - -g
+      - 802-3-ethernet.wake-on-lan
+      - connection
+      - show
+      - uuid
+      - "{{ wake_on_lan_profile.stdout }}"
+  register: wake_on_lan_saved
+  check_mode: false
+  changed_when: false
+
+- name: Read the device wake policy
+  ansible.builtin.command:
+    argv: [ cat, "/sys/class/net/{{ wake_on_lan_interface }}/device/power/wakeup" ]
+  register: wake_on_lan_policy
+  check_mode: false
+  changed_when: false
+
+- name: Preview the Wake-on-LAN change
+  ansible.builtin.debug:
+    msg: "Enable magic packets on {{ wake_on_lan_interface }} and its active profile."
+  when:
+    - ansible_check_mode
+    - wake_on_lan_saved.stdout != 'magic' or wake_on_lan_policy.stdout != 'enabled'
+  changed_when: true
+
+- name: Persist magic packet wake in NetworkManager
+  become: true
+  ansible.builtin.command:
+    argv:
+      - nmcli
+      - connection
+      - modify
+      - uuid
+      - "{{ wake_on_lan_profile.stdout }}"
+      - 802-3-ethernet.wake-on-lan
+      - magic
+  when:
+    - not ansible_check_mode
+    - wake_on_lan_saved.stdout != 'magic'
+  changed_when: true
+
+- name: Enable magic packets on the live link without reconnecting
+  become: true
+  ansible.builtin.command:
+    argv:
+      - nmcli
+      - device
+      - modify
+      - "{{ wake_on_lan_interface }}"
+      - 802-3-ethernet.wake-on-lan
+      - magic
+  when:
+    - not ansible_check_mode
+    - wake_on_lan_saved.stdout != 'magic' or wake_on_lan_policy.stdout != 'enabled'
+  changed_when: true
+
+- name: Verify the kernel allows the Ethernet adapter to wake the system
+  ansible.builtin.command:
+    argv: [ cat, "/sys/class/net/{{ wake_on_lan_interface }}/device/power/wakeup" ]
+  register: wake_on_lan_result
+  changed_when: false
+  failed_when: wake_on_lan_result.rc != 0 or wake_on_lan_result.stdout != 'enabled'
+  when: not ansible_check_mode
