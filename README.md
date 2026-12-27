@@ -11,6 +11,7 @@ versions, paths, and secrets in the consuming playbook.
 - [local_llm](roles/local_llm/README.md) runs Ollama and optional Open WebUI as user services.
 
 - [node_exporter](roles/node_exporter/README.md) installs a Prometheus exporter with optional DRM metrics.
+- [wake_on_lan](roles/wake_on_lan/README.md) enables magic packet wake on an active Ethernet connection.
 - [steam_screenshots](roles/steam_screenshots/README.md) configures Steam screenshot exports and syncs them with rclone.
 - [jonsbo_th](roles/jonsbo_th/README.md) drives a Jonsbo TH temperature display.
 - [openrgb](roles/openrgb/README.md) applies static RGB lighting at login and after resume.
