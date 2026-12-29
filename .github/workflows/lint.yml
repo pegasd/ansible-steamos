@@ -75,6 +75,7 @@ jobs:
             hosts: localhost
             roles:
               - pegasd.steamos.node_exporter
+              - pegasd.steamos.fastfetch
               - pegasd.steamos.wake_on_lan
               - pegasd.steamos.steam_screenshots
               - pegasd.steamos.jonsbo_th

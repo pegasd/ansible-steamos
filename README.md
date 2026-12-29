@@ -7,6 +7,8 @@ versions, paths, and secrets in the consuming playbook.
 
 ## Roles
 
+- [fastfetch](roles/fastfetch/README.md) installs Fastfetch and an optional user configuration.
+
 - [rex](roles/rex/README.md) installs a socket-activated personal Rex server.
 - [local_llm](roles/local_llm/README.md) runs Ollama and optional Open WebUI as user services.
 
