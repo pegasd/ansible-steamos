@@ -8,3 +8,5 @@ authors: [ pegasd ]
 repository: https://github.com/pegasd/ansible-steamos
 license_file: LICENSE
 tags: [ steamos, linux, gaming ]
+dependencies:
+  ansible.posix: ">=1.5.0"

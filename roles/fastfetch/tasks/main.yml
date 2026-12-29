@@ -1,0 +1,27 @@
+---
+- name: Ensure the user binary directory exists  # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/bin"
+    state: directory
+
+- name: Install Fastfetch release binary
+  pegasd.steamos.release_binary:
+    url: "{{ fastfetch_release.url }}"
+    version: "{{ fastfetch_release.version }}"
+    member: "{{ fastfetch_release.member }}"
+    dest: "{{ ansible_facts.user_dir }}/bin/fastfetch"
+
+- name: Manage Fastfetch configuration
+  when: fastfetch_config_source | length > 0
+  block:
+    - name: Ensure the Fastfetch configuration directory exists  # noqa: risky-file-permissions
+      ansible.builtin.file:
+        path: "{{ ansible_facts.user_dir }}/.config/fastfetch"
+        state: directory
+
+    - name: Install Fastfetch configuration
+      ansible.builtin.copy:
+        src: "{{ fastfetch_config_source }}"
+        dest: "{{ ansible_facts.user_dir }}/.config/fastfetch/config.jsonc"
+        mode: '0644'
+...

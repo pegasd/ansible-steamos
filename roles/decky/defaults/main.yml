@@ -1,6 +1,6 @@
 ---
 decky_root: "{{ ansible_facts.user_dir }}/homebrew"
-decky_install_dir: /etc/decky-loader
+decky_install_dir: "{{ (decky_root ~ '/services') if decky_stock_layout else '/etc/decky-loader' }}"
 decky_plugins: []
 decky_themes: []
 decky_settings: []
@@ -8,3 +8,11 @@ decky_loader_settings:
   branch: 0
   store: 0
   disabled_plugins: []
+decky_stock_layout: false
+decky_release_checksum: ''
+decky_theme_preset: {}
+decky_theme_options: {}
+decky_theme_files: {}
+decky_absent_themes: []
+decky_restart_on_change: true
+decky_seed_plugins_only: false

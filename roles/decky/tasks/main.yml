@@ -39,6 +39,15 @@
     mode: '0644'
   notify: Restart Decky Loader
 
+- name: Identify installed plugin directories
+  ansible.builtin.find:
+    paths: "{{ decky_root }}/plugins"
+    patterns: plugin.json
+    recurse: true
+    depth: 2
+  register: decky_installed_plugins
+  when: decky_seed_plugins_only
+
 - name: Install selected Decky plugins
   become: true
   ansible.builtin.copy:
@@ -48,6 +57,12 @@
     group: root
     mode: preserve
     directory_mode: '0755'
+  vars:
+    decky_existing: >-
+      {{ decky_installed_plugins.files | default([]) | map(attribute='path')
+         | map('dirname') | map('basename') | list }}
+    decky_manifest: "{{ lookup('ansible.builtin.file', decky_assets_source ~ '/plugins/' ~ item ~ '/plugin.json') | from_json }}"
+  when: not decky_seed_plugins_only or (item not in decky_existing and decky_manifest.name not in decky_existing)
   loop: "{{ decky_plugins }}"
   notify: Restart Decky Loader
 
@@ -59,6 +74,11 @@
     directory_mode: '0755'
   loop: "{{ decky_themes }}"
   notify: Restart Decky Loader
+
+- name: Deploy CSS Loader preset and its component themes
+  ansible.builtin.import_tasks: preset.yml
+  when: decky_theme_preset | length > 0
+  tags: [ decky_themes ]
 
 - name: Ensure directories for selected Decky settings exist
   ansible.builtin.file:
@@ -81,17 +101,17 @@
   diff: false
   notify: Restart Decky Loader
 
-- name: Ensure the root-owned Decky loader directory exists
-  become: true
+- name: Ensure the Decky loader directory exists
+  become: "{{ not decky_stock_layout }}"
   ansible.builtin.file:
     path: "{{ decky_install_dir }}"
     state: directory
-    owner: root
-    group: root
+    owner: "{{ omit if decky_stock_layout else 'root' }}"
+    group: "{{ omit if decky_stock_layout else 'root' }}"
     mode: '0755'
 
 - name: Inspect the managed Decky loader release
-  become: true
+  become: "{{ not decky_stock_layout }}"
   ansible.builtin.stat:
     path: "{{ decky_install_dir }}/.loader.version"
   register: decky_marker
@@ -106,6 +126,7 @@
   become: true
   ansible.builtin.get_url:
     url: "{{ decky_release_url }}"
+    checksum: "{{ decky_release_checksum | default(omit, true) }}"
     dest: "{{ decky_install_dir }}/PluginLoader"
     force: "{{ (decky_previous_version.content | default('') | b64decode | trim) != decky_version }}"
     owner: root
@@ -115,12 +136,12 @@
   notify: Restart Decky Loader
 
 - name: Record Decky loader version
-  become: true
+  become: "{{ not decky_stock_layout }}"
   ansible.builtin.copy:
-    content: "{{ decky_version }}"
+    content: "{{ decky_version ~ ('\n' if decky_stock_layout else '') }}"
     dest: "{{ decky_install_dir }}/.loader.version"
-    owner: root
-    group: root
+    owner: "{{ omit if decky_stock_layout else 'root' }}"
+    group: "{{ omit if decky_stock_layout else 'root' }}"
     mode: '0644'
   when: not ansible_check_mode or decky_marker.stat.exists
   notify: Restart Decky Loader
@@ -128,7 +149,7 @@
 - name: Install Decky loader system unit
   become: true
   ansible.builtin.template:
-    src: plugin_loader.service.j2
+    src: "{{ 'stock.service.j2' if decky_stock_layout else 'plugin_loader.service.j2' }}"
     dest: /etc/systemd/system/plugin_loader.service
     owner: root
     group: root

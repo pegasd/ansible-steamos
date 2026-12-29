@@ -5,4 +5,4 @@
     name: plugin_loader.service
     daemon_reload: true
     state: restarted
-  when: not ansible_check_mode
+  when: not ansible_check_mode and (decky_restart_on_change | bool)
