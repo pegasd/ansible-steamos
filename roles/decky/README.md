@@ -48,3 +48,19 @@ plugin runtime dependencies separately.
 Use Ansible to update the loader. Decky's in-app updater can replace the binary
 and system unit. Restart Steam before expecting a new CEF debugging marker to
 take effect. Check mode skips the loader download and systemd operations.
+
+## Installing Straight to Play
+
+Extract the [Straight to Play release ZIP](https://github.com/pegasd/decky-straight-to-play/releases)
+under `plugins/` in the controller asset directory. Check that
+`plugins/decky-straight-to-play/plugin.json` exists. Include the directory
+in the desired plugin list, for example
+
+```yaml
+decky_plugins:
+  - decky-straight-to-play
+decky_seed_plugins_only: true
+```
+
+This seeds missing installations and preserves later updates installed
+through Decky. Keep the release choice and other plugin names in the playbook.
